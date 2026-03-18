@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The House Thinks in Candles</title>
+  <style>
+    :root {
+      --bg: #05070a;
+      --panel: rgba(12, 16, 22, 0.88);
+      --grid: rgba(255,255,255,0.06);
+      --text: #e8ecef;
+      --muted: #96a0aa;
+      --green: #61f29b;
+      --red: #ff6d7c;
+      --gold: #ffe08a;
+      --blue: #79b7ff;
+      --warning: #ffd86a;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #0b1220 0%, #05070a 52%, #020305 100%);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      grid-template-rows: auto 1fr auto;
+      gap: 16px;
+      padding: 18px;
+    }
+    .title {
+      grid-column: 1 / 2;
+      align-self: start;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      font-size: 18px;
+      line-height: 1.4;
+      color: #f2f6f8;
+      text-shadow: 0 0 18px rgba(255,255,255,0.1);
+    }
+    .title small {
+      display: block;
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.18em;
+    }
+    .hud {
+      grid-column: 2 / 3;
+      grid-row: 1 / span 2;
+      justify-self: end;
+      width: 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 18px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.28);
+      padding: 14px 16px;
+      pointer-events: auto;
+    }
+    .panel h3 {
+      margin: 0 0 10px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px 14px;
+    }
+    .stat-label {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      margin-bottom: 4px;
+    }
+    .stat-value {
+      font-size: 22px;
+      line-height: 1;
+      color: var(--text);
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .card {
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 14px;
+      min-height: 102px;
+      padding: 10px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02);
+    }
+    .card-rank { font-size: 28px; }
+    .card-suit { font-size: 28px; align-self: flex-end; }
+    .card-meta { font-size: 10px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+    .terminal {
+      height: 260px;
+      overflow: hidden;
+      position: relative;
+    }
+    .terminal-lines {
+      font-size: 13px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      color: #dfe5ea;
+    }
+    .terminal-lines div {
+      padding: 1px 0;
+      opacity: 0.98;
+    }
+    .terminal-lines .muted { color: #93a0a9; }
+    .terminal-lines .good { color: var(--green); }
+    .terminal-lines .bad { color: var(--red); }
+    .terminal-lines .warn { color: var(--warning); }
+    .controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    button {
+      pointer-events: auto;
+      cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 12px;
+      font: inherit;
+      letter-spacing: 0.04em;
+      transition: 160ms ease;
+    }
+    button:hover { background: rgba(255,255,255,0.11); }
+    .footer-note {
+      grid-column: 1 / 2;
+      grid-row: 3 / 4;
+      align-self: end;
+      max-width: 920px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+      background: rgba(8,12,18,0.64);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 16px;
+      padding: 12px 14px;
+      pointer-events: auto;
+    }
+    .tag {
+      display: inline-block;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 999px;
+      padding: 4px 8px;
+      margin-right: 6px;
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .small {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    @media (max-width: 1200px) {
+      .overlay {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto 1fr auto;
+      }
+      .hud {
+        grid-column: 1 / 2;
+        grid-row: 2 / 3;
+        width: min(100%, 520px);
+      }
+      .footer-note { grid-row: 4 / 5; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <div class="overlay">
+    <div class="title">
+      THE HOUSE THINKS IN CANDLES
+      <small>an audiovisual data-performance about prediction, ritual, bluff, and error</small>
+    </div>
+
+    <div class="hud">
+      <div class="panel">
+        <h3>System State</h3>
+        <div class="stats">
+          <div>
+            <div class="stat-label">Current Symbol</div>
+            <div class="stat-value" id="symbolStat">SPY</div>
+          </div>
+          <div>
+            <div class="stat-label">Round</div>
+            <div class="stat-value" id="roundStat">000</div>
+          </div>
+          <div>
+            <div class="stat-label">Prediction</div>
+            <div class="stat-value" id="predStat">UP</div>
+          </div>
+          <div>
+            <div class="stat-label">Confidence</div>
+            <div class="stat-value" id="confStat">0.00</div>
+          </div>
+          <div>
+            <div class="stat-label">Outcome</div>
+            <div class="stat-value" id="outcomeStat">—</div>
+          </div>
+          <div>
+            <div class="stat-label">Accuracy</div>
+            <div class="stat-value" id="accStat">0%</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Market Hand</h3>
+        <div class="cards">
+          <div class="card"><div class="card-rank" id="cardRank1">A</div><div class="card-meta" id="cardMeta1">open / drift</div><div class="card-suit" id="cardSuit1">♠</div></div>
+          <div class="card"><div class="card-rank" id="cardRank2">7</div><div class="card-meta" id="cardMeta2">vol / range</div><div class="card-suit" id="cardSuit2">♥</div></div>
+          <div class="card"><div class="card-rank" id="cardRank3">Q</div><div class="card-meta" id="cardMeta3">conf / bluff</div><div class="card-suit" id="cardSuit3">♦</div></div>
+        </div>
+      </div>
+
+      <div class="panel terminal">
+        <h3>Terminal / Narration</h3>
+        <div class="terminal-lines" id="terminalLines"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Controls</h3>
+        <div class="controls">
+          <button id="toggleBtn">Pause</button>
+          <button id="soundBtn">Enable Sound</button>
+          <button id="glitchBtn">Trigger Glitch</button>
+          <button id="resetBtn">Reset Run</button>
+        </div>
+        <div class="small" style="margin-top:10px;">
+          This demo is self-contained and browser-based. For gallery use, open full-screen, connect speakers, dim the room, and let it run as an autonomous screen-performance or narrate it live.
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-note">
+      <span class="tag">cards</span><span class="tag">candles</span><span class="tag">terminal poetry</span><span class="tag">glitch</span>
+      Historical market behavior is translated into a deck-like symbolic system. The model tries to predict the next movement, but the piece gives equal importance to error, hesitation, overconfidence, and collapse. When the machine fails, the interface does not hide it — it performs it.
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+
+    const ui = {
+      symbolStat: document.getElementById('symbolStat'),
+      roundStat: document.getElementById('roundStat'),
+      predStat: document.getElementById('predStat'),
+      confStat: document.getElementById('confStat'),
+      outcomeStat: document.getElementById('outcomeStat'),
+      accStat: document.getElementById('accStat'),
+      terminalLines: document.getElementById('terminalLines'),
+      toggleBtn: document.getElementById('toggleBtn'),
+      soundBtn: document.getElementById('soundBtn'),
+      glitchBtn: document.getElementById('glitchBtn'),
+      resetBtn: document.getElementById('resetBtn'),
+      cards: [1,2,3].map(i => ({
+        rank: document.getElementById(`cardRank${i}`),
+        suit: document.getElementById(`cardSuit${i}`),
+        meta: document.getElementById(`cardMeta${i}`),
+      }))
+    };
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(innerWidth * dpr);
+      canvas.height = Math.floor(innerHeight * dpr);
+      canvas.style.width = innerWidth + 'px';
+      canvas.style.height = innerHeight + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const symbols = ['SPY', 'NVDA', 'TSLA', 'BTC'];
+    const suits = ['♠', '♥', '♦', '♣'];
+    const suitColors = ['#e8ecef', '#ff6d7c', '#79b7ff', '#61f29b'];
+    const ranks = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+    const termBank = [
+      'dealer reveals another red candle',
+      'confidence too high for signal quality',
+      'pattern detected / pattern invented',
+      'the model mistakes momentum for memory',
+      'volatility enters as a bluff',
+      'archive reshuffled into omen',
+      'prediction opens its mouth before evidence arrives',
+      'the system believes because it must keep speaking',
+      'a green candle dressed as certainty',
+      'error propagates like rumor across the table',
+      'signal looks clean until the next reveal',
+      'probability performs confidence as theater',
+      'the future refuses to stay in one suit',
+      'the chart remembers nothing and still persuades',
+      'another hand dealt from historical noise',
+      'all rituals become interfaces if repeated enough'
+    ];
+
+    let audioCtx = null;
+    let soundEnabled = false;
+    function beep(freq = 300, duration = 0.08, type = 'sine', gainValue = 0.02) {
+      if (!soundEnabled || !audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.value = gainValue;
+      osc.connect(gain).connect(audioCtx.destination);
+      const now = audioCtx.currentTime;
+      gain.gain.setValueAtTime(gainValue, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      soundEnabled = true;
+      ui.soundBtn.textContent = 'Sound On';
+    }
+
+    function mulberry32(a) {
+      return function() {
+        let t = a += 0x6D2B79F5;
+        t = Math.imul(t ^ t >>> 15, t | 1);
+        t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      }
+    }
+
+    function generateSeries(n = 260) {
+      const rnd = mulberry32(42069);
+      let symbol = 'SPY';
+      let price = 100;
+      let drift = 0.03;
+      const arr = [];
+      for (let i = 0; i < n; i++) {
+        if (i % 65 === 0 && i !== 0) {
+          symbol = symbols[(symbols.indexOf(symbol) + 1) % symbols.length];
+          drift = (rnd() - 0.5) * 0.2;
+        }
+        const open = price;
+        const vol = 0.6 + rnd() * 2.2;
+        const shock = (rnd() - 0.5) * vol + drift;
+        const close = Math.max(20, open + shock);
+        const high = Math.max(open, close) + rnd() * vol * 0.8;
+        const low = Math.min(open, close) - rnd() * vol * 0.8;
+        const volume = 1000 + Math.floor(rnd() * 9000 + Math.abs(shock) * 2000);
+        arr.push({ symbol, open, high, low, close, volume });
+        price = close;
+      }
+      return arr;
+    }
+
+    let candles = generateSeries();
+    let i = 20;
+    let running = true;
+    let lastStep = 0;
+    let glitchFrames = 0;
+    let hits = 0;
+    let total = 0;
+    const terminalLog = [];
+
+    function pushLine(text, cls = '') {
+      terminalLog.push({ text, cls });
+      while (terminalLog.length > 13) terminalLog.shift();
+      ui.terminalLines.innerHTML = terminalLog.map(line => `<div class="${line.cls}">${line.text}</div>`).join('');
+    }
+
+    function pct(a, b) { return ((b - a) / a) * 100; }
+
+    function computePrediction(index) {
+      const lookback = candles.slice(Math.max(0, index - 8), index);
+      let score = 0;
+      let pos = 0;
+      let neg = 0;
+      let volAvg = 0;
+      for (let k = 1; k < lookback.length; k++) {
+        const prev = lookback[k - 1];
+        const cur = lookback[k];
+        const ret = cur.close - prev.close;
+        if (ret > 0) pos++; else neg++;
+        score += ret;
+        volAvg += (cur.high - cur.low);
+      }
+      volAvg = volAvg / Math.max(1, lookback.length - 1);
+      const momentum = score / Math.max(1, lookback.length - 1);
+      const confBase = Math.min(0.95, 0.52 + Math.abs(momentum) / 4 + Math.abs(pos - neg) * 0.03);
+      const pred = momentum >= 0 ? 'UP' : 'DOWN';
+      return {
+        pred,
+        confidence: Math.max(0.51, confBase - Math.min(0.15, volAvg * 0.02)),
+        volAvg
+      };
+    }
+
+    function candleToCards(candle, prediction) {
+      const movePct = pct(candle.open, candle.close);
+      const range = candle.high - candle.low;
+      const suitA = candle.close >= candle.open ? 3 : 1;
+      const suitB = range > 2.5 ? 2 : 0;
+      const suitC = prediction.pred === 'UP' ? 3 : 1;
+      const rankA = ranks[Math.min(12, Math.floor(Math.abs(movePct) * 2.5) + 2)];
+      const rankB = ranks[Math.min(12, Math.floor(range * 1.3) + 1)];
+      const rankC = ranks[Math.min(12, Math.floor(prediction.confidence * 13))];
+      return [
+        { rank: rankA, suit: suits[suitA], color: suitColors[suitA], meta: 'open / drift' },
+        { rank: rankB, suit: suits[suitB], color: suitColors[suitB], meta: 'vol / range' },
+        { rank: rankC, suit: suits[suitC], color: suitColors[suitC], meta: 'conf / bluff' }
+      ];
+    }
+
+    function step() {
+      if (i >= candles.length - 1) i = 20;
+      const current = candles[i];
+      const next = candles[i + 1];
+      const prediction = computePrediction(i);
+      const actual = next.close >= current.close ? 'UP' : 'DOWN';
+      const hit = actual === prediction.pred;
+      hits += hit ? 1 : 0;
+      total += 1;
+      const accuracy = (hits / total) * 100;
+
+      ui.symbolStat.textContent = current.symbol;
+      ui.roundStat.textContent = String(total).padStart(3, '0');
+      ui.predStat.textContent = prediction.pred;
+      ui.predStat.style.color = prediction.pred === 'UP' ? 'var(--green)' : 'var(--red)';
+      ui.confStat.textContent = prediction.confidence.toFixed(2);
+      ui.outcomeStat.textContent = actual;
+      ui.outcomeStat.style.color = actual === 'UP' ? 'var(--green)' : 'var(--red)';
+      ui.accStat.textContent = accuracy.toFixed(0) + '%';
+
+      candleToCards(current, prediction).forEach((c, idx) => {
+        const el = ui.cards[idx];
+        el.rank.textContent = c.rank;
+        el.suit.textContent = c.suit;
+        el.suit.style.color = c.color;
+        el.rank.style.color = c.color;
+        el.meta.textContent = c.meta;
+      });
+
+      const term = termBank[(Math.floor(i * 1.618) + (hit ? 1 : 5)) % termBank.length];
+      const movePct = pct(current.open, current.close).toFixed(2);
+      pushLine(`> ${current.symbol}  candle=${movePct}%  pred=${prediction.pred} conf=${prediction.confidence.toFixed(2)}  actual=${actual}`, hit ? 'good' : 'bad');
+      pushLine(`  ${term}`, hit ? 'muted' : 'warn');
+      if (!hit || prediction.confidence > 0.82) {
+        pushLine(`  model error=${Math.abs(next.close - current.close).toFixed(2)} / belief persists`, !hit ? 'bad' : 'warn');
+      }
+
+      if (!hit) glitchFrames = 18 + Math.floor(prediction.confidence * 40);
+      if (prediction.confidence > 0.83) glitchFrames += 8;
+
+      if (soundEnabled) {
+        const base = current.close >= current.open ? 330 : 210;
+        beep(base + prediction.confidence * 180, 0.12, 'triangle', 0.018);
+        if (!hit) beep(120 + Math.random() * 40, 0.18, 'sawtooth', 0.02);
+      }
+
+      i += 1;
+    }
+
+    function drawGrid(w, h) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= w; x += 70) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      for (let y = 0; y <= h; y += 70) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawCandles(w, h) {
+      const left = 40;
+      const bottom = h - 70;
+      const top = 80;
+      const width = Math.min(w - 460, 980);
+      const visible = 56;
+      const slice = candles.slice(Math.max(0, i - visible), i + 1);
+      const prices = slice.flatMap(c => [c.low, c.high]);
+      const min = Math.min(...prices) - 1;
+      const max = Math.max(...prices) + 1;
+      const yScale = (bottom - top) / (max - min);
+      const xStep = width / visible;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,255,255,0.04)';
+      ctx.fillRect(left - 16, top - 16, width + 32, bottom - top + 32);
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+      ctx.strokeRect(left - 16, top - 16, width + 32, bottom - top + 32);
+
+      slice.forEach((c, idx) => {
+        const x = left + idx * xStep + xStep * 0.5;
+        const yHigh = bottom - (c.high - min) * yScale;
+        const yLow = bottom - (c.low - min) * yScale;
+        const yOpen = bottom - (c.open - min) * yScale;
+        const yClose = bottom - (c.close - min) * yScale;
+        const bullish = c.close >= c.open;
+        const color = bullish ? 'rgba(97,242,155,0.95)' : 'rgba(255,109,124,0.95)';
+        const bodyTop = Math.min(yOpen, yClose);
+        const bodyH = Math.max(3, Math.abs(yClose - yOpen));
+        const bodyW = Math.max(4, xStep * 0.58);
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x, yHigh);
+        ctx.lineTo(x, yLow);
+        ctx.stroke();
+
+        ctx.fillStyle = color;
+        ctx.fillRect(x - bodyW / 2, bodyTop, bodyW, bodyH);
+      });
+
+      // Moving average-ish line
+      ctx.strokeStyle = 'rgba(121,183,255,0.88)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      slice.forEach((c, idx) => {
+        const avg = (c.open + c.close + c.high + c.low) / 4;
+        const x = left + idx * xStep + xStep * 0.5;
+        const y = bottom - (avg - min) * yScale;
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawBigTexts(w, h) {
+      const current = candles[i] || candles[0];
+      const pred = ui.predStat.textContent;
+      const conf = ui.confStat.textContent;
+      const color = pred === 'UP' ? 'rgba(97,242,155,0.10)' : 'rgba(255,109,124,0.10)';
+      ctx.save();
+      ctx.font = '700 110px ui-monospace, monospace';
+      ctx.fillStyle = color;
+      ctx.fillText(pred, 58, h - 125);
+      ctx.font = '600 18px ui-monospace, monospace';
+      ctx.fillStyle = 'rgba(255,255,255,0.66)';
+      ctx.fillText(`symbol=${current.symbol}   confidence=${conf}   archive=historical noise`, 62, h - 88);
+      ctx.restore();
+    }
+
+    function drawNoise(w, h) {
+      ctx.save();
+      for (let n = 0; n < 70; n++) {
+        ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.04})`;
+        const x = Math.random() * w;
+        const y = Math.random() * h;
+        const s = Math.random() * 2 + 0.5;
+        ctx.fillRect(x, y, s, s);
+      }
+      ctx.restore();
+    }
+
+    function render(ts) {
+      const w = innerWidth;
+      const h = innerHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      const bgShift = Math.sin(ts * 0.00015) * 40;
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, `rgba(${10 + bgShift}, 18, 32, 1)`);
+      grad.addColorStop(0.5, 'rgba(5, 7, 10, 1)');
+      grad.addColorStop(1, 'rgba(2, 3, 5, 1)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      drawGrid(w, h);
+      drawCandles(w, h);
+      drawBigTexts(w, h);
+      drawNoise(w, h);
+
+      if (glitchFrames > 0) {
+        glitchFrames -= 1;
+        for (let j = 0; j < 8; j++) {
+          const y = Math.random() * h;
+          const bandH = 8 + Math.random() * 30;
+          const dx = (Math.random() - 0.5) * 60;
+          ctx.drawImage(canvas, 0, y, w, bandH, dx, y + (Math.random() - 0.5) * 8, w, bandH);
+        }
+        ctx.fillStyle = `rgba(255,255,255,${0.015 + Math.random() * 0.05})`;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      if (running && ts - lastStep > 840) {
+        step();
+        lastStep = ts;
+      }
+      requestAnimationFrame(render);
+    }
+
+    ui.toggleBtn.addEventListener('click', () => {
+      running = !running;
+      ui.toggleBtn.textContent = running ? 'Pause' : 'Resume';
+    });
+    ui.soundBtn.addEventListener('click', () => {
+      ensureAudio();
+      beep(260, 0.1, 'triangle', 0.03);
+    });
+    ui.glitchBtn.addEventListener('click', () => {
+      glitchFrames = 45;
+      if (soundEnabled) beep(110, 0.24, 'sawtooth', 0.03);
+      pushLine('  manual glitch injection / screen forgets its confidence', 'warn');
+    });
+    ui.resetBtn.addEventListener('click', () => {
+      candles = generateSeries();
+      i = 20;
+      hits = 0;
+      total = 0;
+      terminalLog.length = 0;
+      pushLine('> system reset / deck rebuilt from historical noise', 'muted');
+    });
+
+    pushLine('> boot sequence / house loads candles as if they were cards', 'muted');
+    pushLine('> market memory converted into bluff grammar', 'muted');
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
